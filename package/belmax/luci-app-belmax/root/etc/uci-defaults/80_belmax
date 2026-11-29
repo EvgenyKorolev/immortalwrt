@@ -14,27 +14,35 @@ config mesh 'mesh'
     option mesh_key '12345678'
 
 config ptp 'ptp'
+
+config mesh_monitor 'mesh_monitor'
+    option collector_url 'http://192.168.1.3:8080/api/mesh-data'
+    option enabled '1'
+    option interval '30'
+
+config mesh_collector 'mesh_collector'
+    option enabled '0'
+    option port '8080'
+    option stale_after '90'
 EOF
 fi
 
-# --- секция агента ---
-if ! uci -q get belmax.mesh_monitor >/dev/null; then
-    uci set belmax.mesh_monitor=mesh_monitor
-    uci set belmax.mesh_monitor.collector_url='http://192.168.1.3:8080/api/mesh-data'
-    uci set belmax.mesh_monitor.enabled='1'
-    uci set belmax.mesh_monitor.interval='30'
+if [ ! -s /etc/config/belmax ]; then
+    # чистая установка: весь шаблон как есть
+    cat "$DEF" > /etc/config/belmax
+else
+    # апгрейд: добавить только те секции, которых нет в конфиге
+    for sec in common mesh ptp mesh_monitor mesh_collector; do
+        uci -q get "belmax.$sec" >/dev/null 2>&1 && continue
+        awk -v s="$sec" -v q="$Q" '
+            index($0, "config ") == 1 { p = ($0 ~ ("^config [a-z_]+ " q s q)) }
+            p { print }
+        ' "$DEF" >> /etc/config/belmax
+    done
 fi
+rm -f "$DEF"
+uci -q commit belmax
 
-# --- секция коллектора ---
-if ! uci -q get belmax.mesh_collector >/dev/null; then
-    uci set belmax.mesh_collector=mesh_collector
-    uci set belmax.mesh_collector.enabled='0'
-    uci set belmax.mesh_collector.port='8080'
-    uci set belmax.mesh_collector.stale_after='90'
-fi
-uci commit belmax
-
-# --- инстанс uhttpd для коллектора: только если коллектор включён ---
 PORT=$(uci -q get belmax.mesh_collector.port); PORT=${PORT:-8080}
 if [ "$(uci -q get belmax.mesh_collector.enabled)" = "1" ]; then
     uci -q delete uhttpd.mesh

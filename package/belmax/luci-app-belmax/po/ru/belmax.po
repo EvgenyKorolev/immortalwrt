@@ -81,3 +81,7 @@ msgstr "ошибка команды применения блокировок:"
 #: htdocs/luci-static/resources/view/belmax/block.js:36
 msgid "block-node apply ok:"
 msgstr "блокировки узлов применены:"
+
+#: root/usr/share/luci/menu.d/luci-app-belmax.json:29
+msgid "Graph visualization"
+msgstr "Визуализация графа"
